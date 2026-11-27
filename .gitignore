@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Node / Frontend
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/
+.pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Keras cache & temporary files
+backend/.keras/
+backend/reports/*.pdf
+backend/reports/*.csv
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# IDE & OS
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
+*.log
+.env
+.env.local
+
