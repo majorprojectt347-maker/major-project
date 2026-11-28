@@ -10,5 +10,6 @@ joblib
 dask[dataframe]
 python-multipart
 tensorflow
+reportlab
 pytest
 
