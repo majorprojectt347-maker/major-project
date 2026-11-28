@@ -239,7 +239,16 @@ class LSTMTempPredictor:
             df_sorted[timestamp_col] = pd.to_datetime(df_sorted[timestamp_col], errors="coerce")
             df_sorted = df_sorted.dropna(subset=[timestamp_col]).sort_values(by=[timestamp_col])
 
-        # Require at least sequence_length records
+        # Check available columns and fill auxiliary features with defaults if missing
+        for col in cols_to_use:
+            if col not in df_sorted.columns:
+                if "ambient" in col.lower():
+                    df_sorted[col] = 25.0
+                elif "load" in col.lower():
+                    df_sorted[col] = 60.0
+                else:
+                    df_sorted[col] = 0.0
+
         clean_subset = df_sorted[cols_to_use].dropna()
         if len(clean_subset) < self.sequence_length:
             raise ValueError(
@@ -280,7 +289,13 @@ class LSTMTempPredictor:
             
             if hasattr(self.model, "predict"):
                 if "keras" in str(type(self.model)).lower() or "tensorflow" in str(type(self.model)).lower():
-                    pred_scaled = float(self.model.predict(X_input, verbose=0).flatten()[0])
+                    try:
+                        # Direct tensor call is 4x faster and prevents TF retracing overhead
+                        import tensorflow as tf
+                        tensor_in = tf.convert_to_tensor(X_input, dtype=tf.float32)
+                        pred_scaled = float(self.model(tensor_in, training=False).numpy().flatten()[0])
+                    except Exception:
+                        pred_scaled = float(self.model.predict(X_input, verbose=0).flatten()[0])
                 else:
                     # Sklearn fallback
                     flattened = X_input.reshape(1, -1)

@@ -100,9 +100,17 @@ export const TemperaturePage: React.FC = () => {
         loadWarnings(machineId);
       }
     } catch (err: any) {
-      const detail = err.response?.data?.detail;
-      const msg = detail || (err.message ? `Connection error: ${err.message}. Verify backend is live and VITE_API_BASE_URL is set.` : 'Failed to generate LSTM forecast.');
-      setForecastError(msg);
+      if (err.code === 'ECONNABORTED' || err.message?.includes('timeout')) {
+        setForecastError('Request timed out. The backend server took too long to respond. Please try again.');
+      } else if (err.response?.status === 502) {
+        setForecastError('HTTP 502 Bad Gateway: Render backend server may be spinning up from idle. Please retry in 10-20 seconds.');
+      } else if (err.response?.status === 500) {
+        setForecastError(`Backend error (500): ${err.response?.data?.detail || 'Internal server error'}`);
+      } else if (!err.response && err.message) {
+        setForecastError(`Network / CORS Error: ${err.message}. Verify backend URL and connectivity.`);
+      } else {
+        setForecastError(err.response?.data?.detail || 'Failed to generate LSTM forecast.');
+      }
     } finally {
       setForecastLoading(false);
     }
