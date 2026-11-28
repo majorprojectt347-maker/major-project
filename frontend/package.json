@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview --host 0.0.0.0",
-    "start": "vite preview --host 0.0.0.0"
+    "preview": "vite preview",
+    "start": "vite preview"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
