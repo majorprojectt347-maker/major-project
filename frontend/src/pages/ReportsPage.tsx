@@ -100,8 +100,10 @@ export const ReportsPage: React.FC = () => {
       {/* Report Selection & Action Toolbar */}
       <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div className="flex items-center space-x-3 text-xs w-full md:w-auto">
-          <label className="font-semibold text-slate-700 whitespace-nowrap">Select Analysis Session:</label>
+          <label htmlFor="reportSessionSelect" className="font-semibold text-slate-700 whitespace-nowrap">Select Analysis Session:</label>
           <select
+            id="reportSessionSelect"
+            name="reportSessionSelect"
             value={selectedId || ''}
             onChange={(e) => handleSelectAnalysis(Number(e.target.value))}
             className="p-2 border border-slate-200 rounded-lg bg-slate-50 font-medium w-full md:w-96 text-xs"
@@ -282,7 +284,10 @@ export const ReportsPage: React.FC = () => {
               <div className="flex items-center space-x-2 text-xs">
                 <div className="flex items-center space-x-1 border border-slate-200 rounded-lg px-2 py-1 bg-slate-50">
                   <Search className="w-3.5 h-3.5 text-slate-400" />
+                  <label htmlFor="reportSearchInput" className="sr-only">Search Machine or Time</label>
                   <input
+                    id="reportSearchInput"
+                    name="reportSearchInput"
                     type="text"
                     placeholder="Search Machine / Time..."
                     value={searchMachine}
@@ -294,7 +299,10 @@ export const ReportsPage: React.FC = () => {
                   />
                 </div>
 
+                <label htmlFor="reportConditionFilter" className="sr-only">Filter by Condition</label>
                 <select
+                  id="reportConditionFilter"
+                  name="reportConditionFilter"
                   value={conditionFilter}
                   onChange={(e: any) => {
                     setConditionFilter(e.target.value);

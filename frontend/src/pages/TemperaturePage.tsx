@@ -100,7 +100,9 @@ export const TemperaturePage: React.FC = () => {
         loadWarnings(machineId);
       }
     } catch (err: any) {
-      setForecastError(err.response?.data?.detail || 'Failed to generate LSTM forecast.');
+      const detail = err.response?.data?.detail;
+      const msg = detail || (err.message ? `Connection error: ${err.message}. Verify backend is live and VITE_API_BASE_URL is set.` : 'Failed to generate LSTM forecast.');
+      setForecastError(msg);
     } finally {
       setForecastLoading(false);
     }
@@ -187,8 +189,10 @@ export const TemperaturePage: React.FC = () => {
         {/* Dataset & Machine Selector */}
         <div className="flex items-center space-x-3 text-xs">
           <div>
-            <label className="text-slate-500 mr-2 font-medium">Dataset:</label>
+            <label htmlFor="tempDatasetSelect" className="text-slate-500 mr-2 font-medium">Dataset:</label>
             <select
+              id="tempDatasetSelect"
+              name="tempDatasetSelect"
               value={selectedDatasetId || ''}
               onChange={(e) => setSelectedDatasetId(Number(e.target.value))}
               className="p-1.5 border border-slate-200 rounded-lg bg-white shadow-sm font-medium"
@@ -200,8 +204,10 @@ export const TemperaturePage: React.FC = () => {
           </div>
 
           <div>
-            <label className="text-slate-500 mr-2 font-medium">Machine ID:</label>
+            <label htmlFor="tempMachineSelect" className="text-slate-500 mr-2 font-medium">Machine ID:</label>
             <select
+              id="tempMachineSelect"
+              name="tempMachineSelect"
               value={selectedMachine}
               onChange={(e) => setSelectedMachine(e.target.value)}
               className="p-1.5 border border-slate-200 rounded-lg bg-white shadow-sm font-medium"

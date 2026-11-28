@@ -161,8 +161,10 @@ export const DamagePredictionPage: React.FC = () => {
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
           <div>
-            <label className="font-medium text-slate-700 block mb-1">Select Trained Model</label>
+            <label htmlFor="damageModelSelect" className="font-medium text-slate-700 block mb-1">Select Trained Model</label>
             <select
+              id="damageModelSelect"
+              name="damageModelSelect"
               value={selectedModelId || ''}
               onChange={(e) => setSelectedModelId(Number(e.target.value))}
               className="w-full p-2 border border-slate-200 rounded-lg bg-slate-50 font-medium"
@@ -179,8 +181,10 @@ export const DamagePredictionPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="font-medium text-slate-700 block mb-1">Machine Asset ID</label>
+            <label htmlFor="damageMachineInput" className="font-medium text-slate-700 block mb-1">Machine Asset ID</label>
             <input
+              id="damageMachineInput"
+              name="damageMachineInput"
               type="text"
               value={machineId}
               onChange={(e) => setMachineId(e.target.value)}
@@ -190,8 +194,10 @@ export const DamagePredictionPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="font-medium text-slate-700 block mb-1">Temperature (°C)</label>
+            <label htmlFor="damageTempInput" className="font-medium text-slate-700 block mb-1">Temperature (°C)</label>
             <input
+              id="damageTempInput"
+              name="damageTempInput"
               type="number"
               step="0.1"
               value={features.temperature_c ?? features.temperature ?? 34.5}
@@ -205,8 +211,10 @@ export const DamagePredictionPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="font-medium text-slate-700 block mb-1">Continuous Operating Hours (h)</label>
+            <label htmlFor="damageHoursInput" className="font-medium text-slate-700 block mb-1">Continuous Operating Hours (h)</label>
             <input
+              id="damageHoursInput"
+              name="damageHoursInput"
               type="number"
               step="0.5"
               value={features.continuous_operating_hours ?? 8.0}
@@ -217,8 +225,10 @@ export const DamagePredictionPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="font-medium text-slate-700 block mb-1">Average Load Percentage (%)</label>
+            <label htmlFor="damageLoadInput" className="font-medium text-slate-700 block mb-1">Average Load Percentage (%)</label>
             <input
+              id="damageLoadInput"
+              name="damageLoadInput"
               type="number"
               step="1"
               min="0"
@@ -233,8 +243,10 @@ export const DamagePredictionPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="font-medium text-slate-700 block mb-1">Ambient Temperature (°C)</label>
+            <label htmlFor="damageAmbientInput" className="font-medium text-slate-700 block mb-1">Ambient Temperature (°C)</label>
             <input
+              id="damageAmbientInput"
+              name="damageAmbientInput"
               type="number"
               step="0.5"
               value={features.ambient_temperature_c ?? 24.0}

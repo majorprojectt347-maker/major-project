@@ -115,8 +115,10 @@ export const AnomalyPage: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
           <div>
-            <label className="font-medium text-slate-700 block mb-1">Target Dataset</label>
+            <label htmlFor="anomalyDatasetSelect" className="font-medium text-slate-700 block mb-1">Target Dataset</label>
             <select
+              id="anomalyDatasetSelect"
+              name="anomalyDatasetSelect"
               value={selectedDatasetId || ''}
               onChange={(e) => handleDatasetChange(Number(e.target.value))}
               className="w-full p-2 border border-slate-200 rounded-lg bg-slate-50 font-medium"
@@ -128,8 +130,10 @@ export const AnomalyPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="font-medium text-slate-700 block mb-1">Contamination Threshold: {(contamination * 100).toFixed(1)}%</label>
+            <label htmlFor="anomalyContaminationInput" className="font-medium text-slate-700 block mb-1">Contamination Threshold: {(contamination * 100).toFixed(1)}%</label>
             <input
+              id="anomalyContaminationInput"
+              name="anomalyContaminationInput"
               type="range"
               min="0.01"
               max="0.20"
@@ -145,8 +149,10 @@ export const AnomalyPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="font-medium text-slate-700 block mb-1">Number of Estimators</label>
+            <label htmlFor="anomalyEstimatorsInput" className="font-medium text-slate-700 block mb-1">Number of Estimators</label>
             <input
+              id="anomalyEstimatorsInput"
+              name="anomalyEstimatorsInput"
               type="number"
               min="50"
               max="300"

@@ -156,8 +156,10 @@ export const ModelPerformancePage: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
           <div>
-            <label className="font-medium text-slate-700 block mb-1">Model Name</label>
+            <label htmlFor="modelNameInput" className="font-medium text-slate-700 block mb-1">Model Name</label>
             <input
+              id="modelNameInput"
+              name="modelNameInput"
               type="text"
               value={modelName}
               onChange={(e) => setModelName(e.target.value)}
@@ -166,8 +168,10 @@ export const ModelPerformancePage: React.FC = () => {
           </div>
 
           <div>
-            <label className="font-medium text-slate-700 block mb-1">Dataset</label>
+            <label htmlFor="modelDatasetSelect" className="font-medium text-slate-700 block mb-1">Dataset</label>
             <select
+              id="modelDatasetSelect"
+              name="modelDatasetSelect"
               value={selectedDatasetId || ''}
               onChange={(e) => handleDatasetChange(Number(e.target.value))}
               className="w-full p-2 border border-slate-200 rounded-lg bg-slate-50 font-medium"
@@ -179,8 +183,10 @@ export const ModelPerformancePage: React.FC = () => {
           </div>
 
           <div>
-            <label className="font-medium text-slate-700 block mb-1">Algorithm</label>
+            <label htmlFor="modelAlgorithmSelect" className="font-medium text-slate-700 block mb-1">Algorithm</label>
             <select
+              id="modelAlgorithmSelect"
+              name="modelAlgorithmSelect"
               value={algorithm}
               onChange={(e) => {
                 const alg = e.target.value;
@@ -202,8 +208,10 @@ export const ModelPerformancePage: React.FC = () => {
           </div>
 
           <div>
-            <label className="font-medium text-slate-700 block mb-1">Target Column</label>
+            <label htmlFor="modelTargetColSelect" className="font-medium text-slate-700 block mb-1">Target Column</label>
             <select
+              id="modelTargetColSelect"
+              name="modelTargetColSelect"
               value={targetColumn}
               onChange={(e) => setTargetColumn(e.target.value)}
               className="w-full p-2 border border-slate-200 rounded-lg bg-slate-50 font-medium"
@@ -220,8 +228,10 @@ export const ModelPerformancePage: React.FC = () => {
           {algorithm === 'lstm' ? (
             <>
               <div>
-                <label className="font-medium text-slate-700 block mb-1">Lookback Window (Steps)</label>
+                <label htmlFor="modelSeqLengthInput" className="font-medium text-slate-700 block mb-1">Lookback Window (Steps)</label>
                 <input
+                  id="modelSeqLengthInput"
+                  name="modelSeqLengthInput"
                   type="number"
                   min="4"
                   max="50"
@@ -232,8 +242,10 @@ export const ModelPerformancePage: React.FC = () => {
                 <span className="text-[10px] text-slate-400 mt-0.5 block">10 steps = 150 minutes context</span>
               </div>
               <div>
-                <label className="font-medium text-slate-700 block mb-1">Training Epochs</label>
+                <label htmlFor="modelEpochsInput" className="font-medium text-slate-700 block mb-1">Training Epochs</label>
                 <input
+                  id="modelEpochsInput"
+                  name="modelEpochsInput"
                   type="number"
                   min="5"
                   max="100"
@@ -246,8 +258,10 @@ export const ModelPerformancePage: React.FC = () => {
             </>
           ) : (
             <div>
-              <label className="font-medium text-slate-700 block mb-1">Number of Estimators</label>
+              <label htmlFor="modelEstimatorsInput" className="font-medium text-slate-700 block mb-1">Number of Estimators</label>
               <input
+                id="modelEstimatorsInput"
+                name="modelEstimatorsInput"
                 type="number"
                 min="10"
                 max="500"
@@ -259,8 +273,10 @@ export const ModelPerformancePage: React.FC = () => {
           )}
 
           <div>
-            <label className="font-medium text-slate-700 block mb-1">Test Split Ratio</label>
+            <label htmlFor="modelTestSizeSelect" className="font-medium text-slate-700 block mb-1">Test Split Ratio</label>
             <select
+              id="modelTestSizeSelect"
+              name="modelTestSizeSelect"
               value={testSize}
               onChange={(e) => setTestSize(Number(e.target.value))}
               className="w-full p-2 border border-slate-200 rounded-lg bg-slate-50 font-medium"
@@ -329,7 +345,10 @@ export const ModelPerformancePage: React.FC = () => {
               </p>
             </div>
             <div className="flex items-center space-x-2">
+              <label htmlFor="activeModelSelect" className="sr-only">Select Evaluated Model</label>
               <select
+                id="activeModelSelect"
+                name="activeModelSelect"
                 value={selectedModel.id}
                 onChange={(e) => {
                   const m = models.find((x) => x.id === Number(e.target.value));

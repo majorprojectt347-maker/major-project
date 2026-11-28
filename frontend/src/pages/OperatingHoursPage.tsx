@@ -81,8 +81,10 @@ export const OperatingHoursPage: React.FC = () => {
 
         <div className="flex items-center space-x-3 text-xs">
           <div>
-            <label className="text-slate-500 mr-2 font-medium">Dataset:</label>
+            <label htmlFor="opHoursDatasetSelect" className="text-slate-500 mr-2 font-medium">Dataset:</label>
             <select
+              id="opHoursDatasetSelect"
+              name="opHoursDatasetSelect"
               value={selectedDatasetId || ''}
               onChange={(e) => setSelectedDatasetId(Number(e.target.value))}
               className="p-1.5 border border-slate-200 rounded-lg bg-white shadow-sm font-medium"
@@ -94,8 +96,10 @@ export const OperatingHoursPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="text-slate-500 mr-2 font-medium">Machine ID:</label>
+            <label htmlFor="opHoursMachineSelect" className="text-slate-500 mr-2 font-medium">Machine ID:</label>
             <select
+              id="opHoursMachineSelect"
+              name="opHoursMachineSelect"
               value={selectedMachine}
               onChange={(e) => setSelectedMachine(e.target.value)}
               className="p-1.5 border border-slate-200 rounded-lg bg-white shadow-sm font-medium"

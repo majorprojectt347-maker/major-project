@@ -118,10 +118,10 @@ export const DatasetsPage: React.FC = () => {
         </div>
 
         {/* Upload Button */}
-        <label className="cursor-pointer inline-flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow transition">
+        <label htmlFor="datasetCsvUpload" className="cursor-pointer inline-flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow transition">
           <Upload className="w-4 h-4" />
           <span>{uploading ? 'Analyzing CSV...' : 'Upload Sensor CSV'}</span>
-          <input type="file" accept=".csv" onChange={handleFileUpload} className="hidden" disabled={uploading} />
+          <input id="datasetCsvUpload" name="datasetCsvUpload" type="file" accept=".csv" onChange={handleFileUpload} className="hidden" disabled={uploading} />
         </label>
       </div>
 
@@ -294,8 +294,10 @@ export const DatasetsPage: React.FC = () => {
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="font-medium text-slate-700 block mb-1">Missing Value Imputation Strategy</label>
+                <label htmlFor="imputationStrategy" className="font-medium text-slate-700 block mb-1">Missing Value Imputation Strategy</label>
                 <select
+                  id="imputationStrategy"
+                  name="imputationStrategy"
                   value={prepStrategy}
                   onChange={(e) => setPrepStrategy(e.target.value)}
                   className="w-full p-2 border border-slate-200 rounded-lg bg-slate-50 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -312,6 +314,7 @@ export const DatasetsPage: React.FC = () => {
                 <input
                   type="checkbox"
                   id="remDups"
+                  name="remDups"
                   checked={removeDuplicates}
                   onChange={(e) => setRemoveDuplicates(e.target.checked)}
                   className="rounded text-blue-600 focus:ring-blue-500"
@@ -323,6 +326,7 @@ export const DatasetsPage: React.FC = () => {
                 <input
                   type="checkbox"
                   id="normNum"
+                  name="normNum"
                   checked={normalizeNumerical}
                   onChange={(e) => setNormalizeNumerical(e.target.checked)}
                   className="rounded text-blue-600 focus:ring-blue-500"

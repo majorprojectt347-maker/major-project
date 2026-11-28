@@ -170,10 +170,12 @@ export const SettingsPage: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div>
-              <label className="font-semibold text-slate-700 block mb-1">
+              <label htmlFor="normalMaxInput" className="font-semibold text-slate-700 block mb-1">
                 Normal Condition Upper Ceiling (°C)
               </label>
               <input
+                id="normalMaxInput"
+                name="normalMaxInput"
                 type="number"
                 step="0.5"
                 value={temperature.normal_max}
@@ -184,10 +186,12 @@ export const SettingsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="font-semibold text-slate-700 block mb-1">
+              <label htmlFor="warningMaxInput" className="font-semibold text-slate-700 block mb-1">
                 High Risk Condition Threshold (°C)
               </label>
               <input
+                id="warningMaxInput"
+                name="warningMaxInput"
                 type="number"
                 step="0.5"
                 value={temperature.warning_max}
@@ -214,8 +218,10 @@ export const SettingsPage: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div>
-              <label className="font-semibold text-slate-700 block mb-1">Continuous Hours Warning Threshold (h)</label>
+              <label htmlFor="contHoursWarnInput" className="font-semibold text-slate-700 block mb-1">Continuous Hours Warning Threshold (h)</label>
               <input
+                id="contHoursWarnInput"
+                name="contHoursWarnInput"
                 type="number"
                 value={operatingHours.continuous_hours_warning}
                 onChange={(e) => setOperatingHours({ ...operatingHours, continuous_hours_warning: parseFloat(e.target.value) || 0 })}
@@ -225,8 +231,10 @@ export const SettingsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="font-semibold text-slate-700 block mb-1">Continuous Hours High Risk Threshold (h)</label>
+              <label htmlFor="contHoursRiskInput" className="font-semibold text-slate-700 block mb-1">Continuous Hours High Risk Threshold (h)</label>
               <input
+                id="contHoursRiskInput"
+                name="contHoursRiskInput"
                 type="number"
                 value={operatingHours.continuous_hours_high_risk}
                 onChange={(e) => setOperatingHours({ ...operatingHours, continuous_hours_high_risk: parseFloat(e.target.value) || 0 })}
@@ -236,8 +244,10 @@ export const SettingsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="font-semibold text-slate-700 block mb-1">Total Lifetime Hours Warning (h)</label>
+              <label htmlFor="totalHoursWarnInput" className="font-semibold text-slate-700 block mb-1">Total Lifetime Hours Warning (h)</label>
               <input
+                id="totalHoursWarnInput"
+                name="totalHoursWarnInput"
                 type="number"
                 value={operatingHours.total_hours_warning}
                 onChange={(e) => setOperatingHours({ ...operatingHours, total_hours_warning: parseFloat(e.target.value) || 0 })}
@@ -247,8 +257,10 @@ export const SettingsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="font-semibold text-slate-700 block mb-1">Total Lifetime Hours High Risk (h)</label>
+              <label htmlFor="totalHoursRiskInput" className="font-semibold text-slate-700 block mb-1">Total Lifetime Hours High Risk (h)</label>
               <input
+                id="totalHoursRiskInput"
+                name="totalHoursRiskInput"
                 type="number"
                 value={operatingHours.total_hours_high_risk}
                 onChange={(e) => setOperatingHours({ ...operatingHours, total_hours_high_risk: parseFloat(e.target.value) || 0 })}
@@ -258,8 +270,10 @@ export const SettingsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="font-semibold text-slate-700 block mb-1">Maintenance Interval Warning (h)</label>
+              <label htmlFor="maintWarnInput" className="font-semibold text-slate-700 block mb-1">Maintenance Interval Warning (h)</label>
               <input
+                id="maintWarnInput"
+                name="maintWarnInput"
                 type="number"
                 value={operatingHours.maintenance_interval_warning}
                 onChange={(e) => setOperatingHours({ ...operatingHours, maintenance_interval_warning: parseFloat(e.target.value) || 0 })}
@@ -269,8 +283,10 @@ export const SettingsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="font-semibold text-slate-700 block mb-1">Maintenance Interval High Risk (h)</label>
+              <label htmlFor="maintRiskInput" className="font-semibold text-slate-700 block mb-1">Maintenance Interval High Risk (h)</label>
               <input
+                id="maintRiskInput"
+                name="maintRiskInput"
                 type="number"
                 value={operatingHours.maintenance_interval_high_risk}
                 onChange={(e) => setOperatingHours({ ...operatingHours, maintenance_interval_high_risk: parseFloat(e.target.value) || 0 })}

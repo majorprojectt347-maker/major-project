@@ -178,10 +178,13 @@ def generate_temperature_forecast(req: ForecastRequest, db: Session = Depends(ge
     if machine_col in machine_df.columns and target_machine:
         machine_df = machine_df[machine_df[machine_col].astype(str) == str(target_machine)]
 
+    # Drop rows with NaN or missing values in temperature column
+    machine_df = machine_df.dropna(subset=[temp_col])
+
     if len(machine_df) < req.sequence_length:
         raise HTTPException(
             status_code=400,
-            detail=f"Machine {target_machine} has only {len(machine_df)} records. Needs at least {req.sequence_length} observations."
+            detail=f"Machine {target_machine} has only {len(machine_df)} valid temperature records. Needs at least {req.sequence_length} observations."
         )
 
     # Sort chronologically
@@ -211,7 +214,19 @@ def generate_temperature_forecast(req: ForecastRequest, db: Session = Depends(ge
 
     if model_record and os.path.exists(model_record.file_path):
         try:
-            predictor = LSTMTempPredictor.load(model_record.file_path)
+            loaded_pred = LSTMTempPredictor.load(model_record.file_path)
+            # Validate feature dimensions and scaler compatibility
+            expected_feats = loaded_pred.feature_columns or [temp_col]
+            if (
+                loaded_pred.scaler is not None
+                and hasattr(loaded_pred.scaler, "n_features_in_")
+                and loaded_pred.scaler.n_features_in_ == len(expected_feats)
+                and all(col in machine_df.columns for col in expected_feats)
+            ):
+                predictor = loaded_pred
+                feature_cols = expected_feats
+            else:
+                predictor = None
         except Exception:
             predictor = None
 
