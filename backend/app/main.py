@@ -42,13 +42,33 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Allow CORS for React frontend
+# Configure CORS origins
+allowed_origins_env = os.environ.get("ALLOWED_ORIGINS", "")
+custom_origins = [o.strip() for o in allowed_origins_env.split(",") if o.strip()]
+frontend_url_env = os.environ.get("FRONTEND_URL", "").strip()
+if frontend_url_env and frontend_url_env not in custom_origins:
+    custom_origins.append(frontend_url_env)
+
+default_origins = [
+    "https://major-project-1-nw3i.onrender.com",
+    "http://localhost:5173",
+    "http://localhost:3000",
+    "http://localhost:4173",
+    "http://127.0.0.1:5173",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:4173",
+]
+
+# Deduplicate origins while preserving order
+allowed_origins = list(dict.fromkeys(default_origins + custom_origins))
+
+# Allow CORS for React frontend (specific origins, not unrestricted *)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
+    allow_headers=["Content-Type", "Authorization", "Accept", "X-Requested-With"],
 )
 
 # Register routers
@@ -70,3 +90,8 @@ def root():
         "service": "Sensor Data Analytics & Predictive Maintenance Platform API",
         "version": "1.0.0"
     }
+
+@app.get("/health")
+@app.get("/api/health")
+def health_check():
+    return {"status": "healthy", "timestamp": int(os.environ.get("BUILD_ID", "0"))}
