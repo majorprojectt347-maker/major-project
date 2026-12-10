@@ -8,7 +8,7 @@ from typing import List
 
 from ..database import get_db, Base, engine
 from ..database.models import Dataset, AnalysisHistory
-from ..core.config import UPLOAD_DIR, MAX_UPLOAD_SIZE_MB, ALLOWED_EXTENSIONS
+from ..core.config import UPLOAD_DIR, MAX_UPLOAD_SIZE_MB, ALLOWED_EXTENSIONS, resolve_artifact_path
 from ..ml.preprocessing.cleaner import DataCleaner
 from ..schemas import PreprocessRequest
 
@@ -93,6 +93,13 @@ def list_datasets(db: Session = Depends(get_db)):
     datasets = db.query(Dataset).order_by(Dataset.created_at.desc()).all()
     result = []
     for d in datasets:
+        cols_meta = (d.column_info or {}).get("columns", {})
+        eligible_targets = [
+            col for col, meta in cols_meta.items()
+            if meta.get("type") == "categorical"
+            and 2 <= (meta.get("unique_count") or 0) <= 20
+            and not col.lower().endswith("id")
+        ]
         result.append({
             "id": d.id,
             "original_name": d.original_name,
@@ -100,7 +107,8 @@ def list_datasets(db: Session = Depends(get_db)):
             "record_count": d.record_count,
             "dataset_type": d.dataset_type,
             "created_at": d.created_at,
-            "column_count": len(d.column_info.get("columns", {})) if d.column_info else 0
+            "column_count": len(cols_meta),
+            "eligible_classification_targets": eligible_targets
         })
     return result
 
@@ -126,9 +134,10 @@ def delete_dataset(dataset_id: int, db: Session = Depends(get_db)):
     if not dataset:
         raise HTTPException(status_code=404, detail="Dataset not found")
 
-    if os.path.exists(dataset.file_path):
+    resolved_path = resolve_artifact_path(dataset.file_path, UPLOAD_DIR)
+    if resolved_path and os.path.exists(resolved_path):
         try:
-            os.remove(dataset.file_path)
+            os.remove(resolved_path)
         except Exception:
             pass
 
@@ -139,10 +148,11 @@ def delete_dataset(dataset_id: int, db: Session = Depends(get_db)):
 @router.post("/{dataset_id}/preprocess")
 def preprocess_dataset(dataset_id: int, req: PreprocessRequest, db: Session = Depends(get_db)):
     dataset = db.query(Dataset).filter(Dataset.id == dataset_id).first()
-    if not dataset or not os.path.exists(dataset.file_path):
+    resolved_path = resolve_artifact_path(dataset.file_path, UPLOAD_DIR) if dataset else ""
+    if not dataset or not resolved_path or not os.path.exists(resolved_path):
         raise HTTPException(status_code=404, detail="Dataset not found")
 
-    df = pd.read_csv(dataset.file_path)
+    df = pd.read_csv(resolved_path)
     clean_df, summary = DataCleaner.preprocess(
         df,
         strategy=req.missing_value_strategy,

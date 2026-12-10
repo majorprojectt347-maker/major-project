@@ -64,15 +64,23 @@ class ConditionClassifier:
         y = self.label_encoder.fit_transform(y_raw)
         classes = [str(c) for c in self.label_encoder.classes_]
 
+        if len(classes) < 2:
+            raise ValueError(
+                f"Target column '{target_column}' must contain at least 2 distinct classes for classification (found {len(classes)})."
+            )
+
         # Train / Test split
+        counts = pd.Series(y).value_counts()
+        stratify = y if (counts >= 2).all() else None
         if is_chronological:
             split_idx = int(len(X) * (1 - test_size))
             X_train, X_test = X.iloc[:split_idx], X.iloc[split_idx:]
             y_train, y_test = y[:split_idx], y[split_idx:]
+            if len(np.unique(y_train)) < len(classes) or len(X_test) == 0:
+                X_train, X_test, y_train, y_test = train_test_split(
+                    X, y, test_size=test_size, random_state=42, stratify=stratify
+                )
         else:
-            # Stratified split if all classes have at least 2 samples
-            counts = pd.Series(y).value_counts()
-            stratify = y if (counts >= 2).all() else None
             X_train, X_test, y_train, y_test = train_test_split(
                 X, y, test_size=test_size, random_state=42, stratify=stratify
             )
@@ -88,7 +96,7 @@ class ConditionClassifier:
             y_test, y_pred, average="weighted", zero_division=0
         )
 
-        cm = confusion_matrix(y_test, y_pred)
+        cm = confusion_matrix(y_test, y_pred, labels=range(len(classes)))
         cm_data = {
             "classes": classes,
             "matrix": cm.tolist()

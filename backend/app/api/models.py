@@ -92,6 +92,8 @@ def train_model(req: TrainModelRequest, db: Session = Depends(get_db)):
         else:
             raise HTTPException(status_code=400, detail=f"Unsupported algorithm '{req.algorithm}'.")
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Model training failed: {str(e)}")
 
@@ -127,9 +129,14 @@ def train_model(req: TrainModelRequest, db: Session = Depends(get_db)):
 
     return {
         "id": trained_model.id,
+        "dataset_id": trained_model.dataset_id,
+        "dataset_name": dataset.original_name,
         "name": trained_model.name,
         "algorithm": trained_model.algorithm,
         "task_type": trained_model.task_type,
+        "target_column": trained_model.target_column,
+        "feature_columns": trained_model.feature_columns,
+        "hyperparameters": trained_model.hyperparameters,
         "metrics": metrics,
         "created_at": trained_model.created_at
     }

@@ -12,6 +12,37 @@ from ..schemas import PredictionRequest
 
 router = APIRouter()
 
+def derive_damage_and_risk(predicted_condition: str, contributing_features: list) -> tuple[str, str]:
+    cond_clean = predicted_condition.strip().lower().replace("_", " ")
+    top_feat = contributing_features[0]["feature"].lower() if contributing_features else ""
+
+    if "high" in cond_clean:
+        risk_level = "High"
+        if "temp" in top_feat:
+            damage_category = "Severe Thermal Degradation Risk"
+        elif "hour" in top_feat or "maint" in top_feat:
+            damage_category = "Critical Mechanical Wear & Fatigue"
+        elif "load" in top_feat or "power" in top_feat or "cpu" in top_feat:
+            damage_category = "Severe Overload Stress"
+        else:
+            damage_category = "Critical Equipment Failure Risk"
+    elif "warn" in cond_clean:
+        risk_level = "Moderate"
+        if "temp" in top_feat:
+            damage_category = "Elevated Thermal Stress"
+        elif "hour" in top_feat or "maint" in top_feat:
+            damage_category = "Progressive Operational Wear"
+        elif "load" in top_feat or "power" in top_feat or "cpu" in top_feat:
+            damage_category = "Sustained Load Strain"
+        else:
+            damage_category = "Moderate Degradation Warning"
+    else:
+        risk_level = "Low"
+        damage_category = "Nominal Operating Condition"
+
+    return damage_category, risk_level
+
+
 def generate_maintenance_recommendation(predicted_condition: str, input_features: Dict[str, Any]) -> str:
     cond_clean = predicted_condition.strip().lower().replace("_", " ")
     temp = input_features.get("temperature_c", input_features.get("temperature", 0))
@@ -118,6 +149,7 @@ def create_prediction(req: PredictionRequest, db: Session = Depends(get_db)):
         for item in raw_importances[:5]
     ]
 
+    damage_category, risk_level = derive_damage_and_risk(pred_label, contributing_features)
     machine_id = (req.machine_id or "").strip() or str(req.features.get("machine_id", "M001"))
 
     record = PredictionRecord(
@@ -142,6 +174,8 @@ def create_prediction(req: PredictionRequest, db: Session = Depends(get_db)):
         "algorithm": model_entry.algorithm,
         "machine_id": record.machine_id,
         "predicted_condition": record.predicted_condition,
+        "damage_category": damage_category,
+        "risk_level": risk_level,
         "probabilities": record.prediction_probability,
         "anomaly_detected": record.anomaly_detected,
         "contributing_features": contributing_features,

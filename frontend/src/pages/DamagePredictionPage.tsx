@@ -762,6 +762,17 @@ export const DamagePredictionPage: React.FC<DamagePredictionPageProps> = ({
                 Asset Prediction Result {prediction.model_name ? `• ${prediction.model_name}` : ''}
               </span>
               <h3 className="text-lg font-bold text-slate-900 mt-0.5">Machine: {prediction.machine_id}</h3>
+              {(prediction.damage_category || prediction.risk_level) && (
+                <p className="text-xs text-slate-600 mt-1">
+                  {prediction.damage_category && (
+                    <span>Damage Category: <strong className="text-slate-800">{prediction.damage_category}</strong></span>
+                  )}
+                  {prediction.damage_category && prediction.risk_level && <span className="mx-1.5">•</span>}
+                  {prediction.risk_level && (
+                    <span>Risk Level: <strong className="text-slate-800">{prediction.risk_level}</strong></span>
+                  )}
+                </p>
+              )}
             </div>
             <div className="shrink-0">
               {prediction.predicted_condition?.toLowerCase().includes('high') ? (

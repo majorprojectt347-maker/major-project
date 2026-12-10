@@ -11,7 +11,8 @@ import {
   TrendingUp,
   Clock,
   Calendar,
-  Layers
+  Layers,
+  AlertTriangle
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -33,12 +34,16 @@ export const ModelPerformancePage: React.FC<ModelPerformancePageProps> = ({ onMo
   const [datasets, setDatasets] = useState<any[]>([]);
   const [models, setModels] = useState<any[]>([]);
   const [selectedDatasetId, setSelectedDatasetId] = useState<number | null>(null);
+  const [selectedDatasetDetail, setSelectedDatasetDetail] = useState<any>(null);
 
-  // Training form state
-  const [modelName, setModelName] = useState('LSTM Temperature Forecaster');
-  const [algorithm, setAlgorithm] = useState('lstm'); // random_forest, xgboost, lstm
-  const [targetColumn, setTargetColumn] = useState('temperature_c');
+  // Training workflow & form state
+  const [trainingMode, setTrainingMode] = useState<'classification' | 'forecasting'>('classification');
+  const [modelName, setModelName] = useState('Random Forest Condition Classifier');
+  const [algorithm, setAlgorithm] = useState('random_forest'); // random_forest, xgboost | lstm
+  const [targetColumn, setTargetColumn] = useState('');
   const [availableCols, setAvailableCols] = useState<string[]>([]);
+  const [eligibleTargetCols, setEligibleTargetCols] = useState<string[]>([]);
+  const [eligibleFeatureCols, setEligibleFeatureCols] = useState<string[]>([]);
   const [featureColumns, setFeatureColumns] = useState<string[]>([]);
   const [testSize, setTestSize] = useState(0.2);
   const [sequenceLength, setSequenceLength] = useState(10);
@@ -63,8 +68,12 @@ export const ModelPerformancePage: React.FC<ModelPerformancePageProps> = ({ onMo
       setModels(mList);
 
       if (dsList.length > 0 && !selectedDatasetId) {
-        setSelectedDatasetId(dsList[0].id);
-        inspectDatasetCols(dsList[0]);
+        const preferred =
+          dsList.find((d: any) => (d.eligible_classification_targets || []).length > 0) || dsList[0];
+        setSelectedDatasetId(preferred.id);
+        const fullDs = await platformService.getDataset(preferred.id);
+        setSelectedDatasetDetail(fullDs);
+        inspectDatasetCols(fullDs, trainingMode);
       }
       if (mList.length > 0 && !selectedModel) {
         setSelectedModel(mList[0]);
@@ -76,24 +85,72 @@ export const ModelPerformancePage: React.FC<ModelPerformancePageProps> = ({ onMo
 
   const handleDatasetChange = async (dsId: number) => {
     setSelectedDatasetId(dsId);
+    setError(null);
     try {
       const ds = await platformService.getDataset(dsId);
-      inspectDatasetCols(ds);
+      setSelectedDatasetDetail(ds);
+      inspectDatasetCols(ds, trainingMode);
     } catch (err) {
       console.error(err);
     }
   };
 
-  const inspectDatasetCols = (ds: any) => {
-    const cols = Object.keys(ds.column_info?.columns || {});
+  const inspectDatasetCols = (ds: any, mode: 'classification' | 'forecasting') => {
+    const columnsMeta = ds?.column_info?.columns || {};
+    const cols = Object.keys(columnsMeta);
     setAvailableCols(cols);
-    const numCols = cols.filter(
-      (c) => ds.column_info?.columns[c]?.type === 'numerical' && !c.toLowerCase().includes('id')
-    );
-    setFeatureColumns(numCols.slice(0, 4));
 
-    const candTarget = cols.find((c) => c.toLowerCase().includes('temp') && !c.toLowerCase().includes('ambient')) || cols[0];
-    setTargetColumn(candTarget);
+    const numCols = cols.filter((c) => {
+      const meta = columnsMeta[c];
+      return (
+        meta?.type === 'numerical' &&
+        (meta?.unique_count ?? 0) > 0 &&
+        !c.toLowerCase().includes('id')
+      );
+    });
+    setEligibleFeatureCols(numCols);
+
+    if (mode === 'classification') {
+      const catTargets = cols.filter((c) => {
+        const meta = columnsMeta[c];
+        return (
+          meta?.type === 'categorical' &&
+          (meta?.unique_count ?? 0) >= 2 &&
+          (meta?.unique_count ?? 0) <= 20 &&
+          !c.toLowerCase().endsWith('id')
+        );
+      });
+      setEligibleTargetCols(catTargets);
+      const preferredTarget =
+        catTargets.find((c) => c.toLowerCase().includes('condition') || c.toLowerCase().includes('label')) ||
+        catTargets[0] ||
+        '';
+      setTargetColumn(preferredTarget);
+      setFeatureColumns(numCols.filter((c) => c !== preferredTarget).slice(0, 4));
+    } else {
+      setEligibleTargetCols(numCols);
+      const candTarget =
+        numCols.find((c) => c.toLowerCase().includes('temp') && !c.toLowerCase().includes('ambient')) ||
+        numCols[0] ||
+        '';
+      setTargetColumn(candTarget);
+      setFeatureColumns(numCols.slice(0, 4));
+    }
+  };
+
+  const handleTrainingModeChange = (mode: 'classification' | 'forecasting') => {
+    setTrainingMode(mode);
+    setError(null);
+    if (mode === 'classification') {
+      setAlgorithm('random_forest');
+      setModelName('Random Forest Condition Classifier');
+    } else {
+      setAlgorithm('lstm');
+      setModelName('LSTM Temperature Forecaster');
+    }
+    if (selectedDatasetDetail) {
+      inspectDatasetCols(selectedDatasetDetail, mode);
+    }
   };
 
   const toggleFeature = (col: string) => {
@@ -106,7 +163,7 @@ export const ModelPerformancePage: React.FC<ModelPerformancePageProps> = ({ onMo
   };
 
   const handleTrain = async () => {
-    if (!selectedDatasetId) return;
+    if (!selectedDatasetId || !targetColumn || featureColumns.length === 0) return;
     try {
       setTraining(true);
       setError(null);
@@ -114,7 +171,7 @@ export const ModelPerformancePage: React.FC<ModelPerformancePageProps> = ({ onMo
         dataset_id: selectedDatasetId,
         name: modelName,
         algorithm,
-        task_type: algorithm === 'lstm' ? 'regression' : 'classification',
+        task_type: trainingMode === 'forecasting' ? 'regression' : 'classification',
         target_column: targetColumn,
         feature_columns: featureColumns,
         hyperparameters: { n_estimators: nEstimators, epochs: epochs },
@@ -154,10 +211,60 @@ export const ModelPerformancePage: React.FC<ModelPerformancePageProps> = ({ onMo
 
       {/* Training Configuration Form */}
       <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
-        <h3 className="text-sm font-semibold text-slate-800 flex items-center space-x-2">
-          <Cpu className="w-4 h-4 text-blue-600" />
-          <span>Model Architecture & Chronological Training Parameters</span>
-        </h3>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <h3 className="text-sm font-semibold text-slate-800 flex items-center space-x-2">
+            <Cpu className="w-4 h-4 text-blue-600" />
+            <span>Model Architecture &amp; Training Parameters</span>
+          </h3>
+
+          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1 text-xs">
+            <button
+              type="button"
+              onClick={() => handleTrainingModeChange('classification')}
+              className={`px-3 py-1.5 rounded-md font-semibold transition ${
+                trainingMode === 'classification'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Equipment Condition Classification (RF / XGBoost)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleTrainingModeChange('forecasting')}
+              className={`px-3 py-1.5 rounded-md font-semibold transition ${
+                trainingMode === 'forecasting'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Temperature Forecasting (LSTM)
+            </button>
+          </div>
+        </div>
+
+        {trainingMode === 'classification' && eligibleTargetCols.length === 0 && selectedDatasetId && (
+          <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-lg text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div className="flex items-start space-x-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <span>
+                The selected dataset does not contain a categorical target column with at least 2 distinct classes for classification.
+              </span>
+            </div>
+            {(() => {
+              const suitable = datasets.find((d) => (d.eligible_classification_targets || []).length > 0);
+              return suitable ? (
+                <button
+                  type="button"
+                  onClick={() => handleDatasetChange(suitable.id)}
+                  className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-md font-semibold shrink-0 transition"
+                >
+                  Use Labelled Dataset ({suitable.original_name})
+                </button>
+              ) : null;
+            })()}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
           <div>
@@ -206,9 +313,14 @@ export const ModelPerformancePage: React.FC<ModelPerformancePageProps> = ({ onMo
               }}
               className="w-full p-2 border border-slate-200 rounded-lg bg-slate-50 font-medium"
             >
-              <option value="lstm">LSTM Time-Series Network (TensorFlow/Keras)</option>
-              <option value="random_forest">Random Forest Classifier (Ensemble)</option>
-              <option value="xgboost">XGBoost Classifier (Gradient Boosted)</option>
+              {trainingMode === 'classification' ? (
+                <>
+                  <option value="random_forest">Random Forest Classifier (Ensemble)</option>
+                  <option value="xgboost">XGBoost Classifier (Gradient Boosted)</option>
+                </>
+              ) : (
+                <option value="lstm">LSTM Time-Series Network (TensorFlow/Keras)</option>
+              )}
             </select>
           </div>
 
@@ -219,11 +331,16 @@ export const ModelPerformancePage: React.FC<ModelPerformancePageProps> = ({ onMo
               name="modelTargetColSelect"
               value={targetColumn}
               onChange={(e) => setTargetColumn(e.target.value)}
-              className="w-full p-2 border border-slate-200 rounded-lg bg-slate-50 font-medium"
+              disabled={eligibleTargetCols.length === 0}
+              className="w-full p-2 border border-slate-200 rounded-lg bg-slate-50 font-medium disabled:opacity-60"
             >
-              {availableCols.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
+              {eligibleTargetCols.length === 0 ? (
+                <option value="">No eligible target column</option>
+              ) : (
+                eligibleTargetCols.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))
+              )}
             </select>
           </div>
         </div>
@@ -298,7 +415,7 @@ export const ModelPerformancePage: React.FC<ModelPerformancePageProps> = ({ onMo
         <div>
           <label className="text-xs font-medium text-slate-700 block mb-2">Selected Feature Columns:</label>
           <div className="flex flex-wrap gap-2">
-            {availableCols.map((col) => {
+            {(eligibleFeatureCols.length > 0 ? eligibleFeatureCols : availableCols).map((col) => {
               if (col === targetColumn) return null;
               const isSelected = featureColumns.includes(col);
               return (
@@ -323,7 +440,7 @@ export const ModelPerformancePage: React.FC<ModelPerformancePageProps> = ({ onMo
           <span>Split: {(100 - testSize * 100).toFixed(0)}% Train / {(testSize * 100).toFixed(0)}% Test (Chronological if timestamped)</span>
           <button
             onClick={handleTrain}
-            disabled={training || featureColumns.length === 0}
+            disabled={training || !targetColumn || featureColumns.length === 0}
             className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-semibold rounded-lg shadow transition inline-flex items-center space-x-2"
           >
             {training ? <Activity className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-white" />}
