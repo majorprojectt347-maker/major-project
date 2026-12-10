@@ -16,7 +16,7 @@ export function App() {
   const [modelsRefreshKey, setModelsRefreshKey] = useState(0);
 
   return (
-    <div className="flex min-h-screen bg-slate-50 font-sans antialiased text-slate-800 overflow-x-hidden">
+    <div className="flex min-h-screen bg-slate-50 font-sans antialiased text-slate-800 overflow-x-clip">
       {/* Sidebar Navigation */}
       <Sidebar currentTab={currentTab} onSelectTab={setCurrentTab} />
 
