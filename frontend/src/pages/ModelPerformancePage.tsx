@@ -25,7 +25,11 @@ import {
   Line
 } from 'recharts';
 
-export const ModelPerformancePage: React.FC = () => {
+interface ModelPerformancePageProps {
+  onModelTrained?: () => void;
+}
+
+export const ModelPerformancePage: React.FC<ModelPerformancePageProps> = ({ onModelTrained }) => {
   const [datasets, setDatasets] = useState<any[]>([]);
   const [models, setModels] = useState<any[]>([]);
   const [selectedDatasetId, setSelectedDatasetId] = useState<number | null>(null);
@@ -119,6 +123,7 @@ export const ModelPerformancePage: React.FC = () => {
       });
       setSelectedModel(res);
       await loadData();
+      onModelTrained?.();
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Training failed.');
     } finally {

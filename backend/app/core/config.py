@@ -10,6 +10,17 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 os.makedirs(MODEL_DIR, exist_ok=True)
 os.makedirs(REPORT_DIR, exist_ok=True)
 
+
+def resolve_artifact_path(file_path: str, fallback_dir: str) -> str:
+    """Resolve stored artifact path, falling back to fallback_dir/<basename> if moved."""
+    if file_path and os.path.exists(file_path):
+        return file_path
+    if file_path:
+        candidate = os.path.join(fallback_dir, os.path.basename(file_path))
+        if os.path.exists(candidate):
+            return candidate
+    return file_path or ""
+
 MAX_UPLOAD_SIZE_MB = 100
 ALLOWED_EXTENSIONS = {".csv"}
 

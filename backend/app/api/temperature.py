@@ -12,7 +12,7 @@ from ..database import get_db
 from ..database.models import Dataset, SystemSettings, TrainedModel, PredictiveWarning, AnalysisHistory
 from ..ml.feature_engineering.features import FeatureEngineer
 from ..ml.regression.lstm_model import LSTMTempPredictor
-from ..core.config import DEFAULT_THRESHOLDS, MODEL_DIR
+from ..core.config import DEFAULT_THRESHOLDS, MODEL_DIR, UPLOAD_DIR, resolve_artifact_path
 from ..schemas import ForecastRequest, WarningStatusUpdateRequest
 
 logger = logging.getLogger("sensor_maintenance.temperature")
@@ -183,11 +183,12 @@ def generate_temperature_forecast(req: ForecastRequest, db: Session = Depends(ge
     logger.info(f"Forecast request received: machine_id={req.machine_id}, horizon={req.horizon_minutes}m, anchor={getattr(req, 'time_anchor', 'live')}")
 
     dataset = db.query(Dataset).filter(Dataset.id == req.dataset_id).first()
-    if not dataset or not os.path.exists(dataset.file_path):
+    dataset_path = resolve_artifact_path(dataset.file_path, UPLOAD_DIR) if dataset else ""
+    if not dataset or not dataset_path or not os.path.exists(dataset_path):
         logger.error(f"Dataset {req.dataset_id} not found on disk")
         raise HTTPException(status_code=404, detail="Dataset not found")
 
-    df = pd.read_csv(dataset.file_path)
+    df = pd.read_csv(dataset_path)
     logger.info(f"Data retrieval completed: loaded {len(df)} rows from {dataset.file_path}")
 
     temp_col = next((c for c in df.columns if "temp" in c.lower() and "ambient" not in c.lower()), "temperature_c")
@@ -236,19 +237,31 @@ def generate_temperature_forecast(req: ForecastRequest, db: Session = Depends(ge
 
     # Locate or train LSTM Model
     model_record = None
+    predictor = None
     if req.model_id:
         model_record = db.query(TrainedModel).filter(TrainedModel.id == req.model_id).first()
-    if not model_record:
+        if not model_record:
+            raise HTTPException(status_code=404, detail="Selected LSTM model not found")
+        if model_record.algorithm != "lstm":
+            raise HTTPException(status_code=400, detail="Selected model is not an LSTM temperature forecasting model")
+        resolved_model_path = resolve_artifact_path(model_record.file_path, MODEL_DIR)
+        if not resolved_model_path or not os.path.exists(resolved_model_path):
+            raise HTTPException(status_code=404, detail="Selected LSTM model artifact not found on disk")
+        expected_model_cols = model_record.feature_columns or feature_cols
+        predictor = get_cached_or_load_predictor(resolved_model_path, expected_model_cols)
+        if predictor is None:
+            raise HTTPException(status_code=400, detail="Failed to load selected LSTM model artifact")
+    else:
         model_record = (
             db.query(TrainedModel)
             .filter(TrainedModel.algorithm == "lstm")
             .order_by(TrainedModel.created_at.desc())
             .first()
         )
-
-    predictor = None
-    if model_record and os.path.exists(model_record.file_path):
-        predictor = get_cached_or_load_predictor(model_record.file_path, feature_cols)
+        if model_record:
+            resolved_model_path = resolve_artifact_path(model_record.file_path, MODEL_DIR)
+            if resolved_model_path and os.path.exists(resolved_model_path):
+                predictor = get_cached_or_load_predictor(resolved_model_path, feature_cols)
 
     # Fallback to pre-trained model files if no DB record found
     if predictor is None and os.path.exists(MODEL_DIR):

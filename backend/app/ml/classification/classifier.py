@@ -135,7 +135,23 @@ class ConditionClassifier:
 
     def predict(self, feature_values: Dict[str, Any]) -> Tuple[str, Dict[str, float]]:
         """Predicts equipment condition and class probabilities for a single record."""
-        row = [feature_values.get(f, 0.0) for f in self.feature_columns]
+        if not self.feature_columns:
+            raise ValueError("Model has no configured feature columns.")
+        missing = [
+            f for f in self.feature_columns
+            if f not in feature_values or feature_values[f] is None or str(feature_values[f]).strip() == ""
+        ]
+        if missing:
+            raise ValueError(f"Missing required features: {', '.join(missing)}")
+
+        try:
+            row = [float(feature_values[f]) for f in self.feature_columns]
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"All telemetry features must be numeric: {exc}")
+
+        if not np.all(np.isfinite(row)):
+            raise ValueError("Telemetry features must be finite numbers.")
+
         X = np.array([row])
         pred_idx = self.model.predict(X)[0]
         pred_label = str(self.label_encoder.classes_[pred_idx])

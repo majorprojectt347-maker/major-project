@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..database.models import Dataset, TrainedModel, AnalysisHistory, SystemSettings
-from ..core.config import MODEL_DIR, DEFAULT_THRESHOLDS
+from ..core.config import MODEL_DIR, UPLOAD_DIR, DEFAULT_THRESHOLDS, resolve_artifact_path
 from ..ml.classification.classifier import ConditionClassifier
 from ..ml.regression.lstm_model import LSTMTempPredictor
 from ..schemas import TrainModelRequest
@@ -16,10 +16,11 @@ router = APIRouter()
 @router.post("/train")
 def train_model(req: TrainModelRequest, db: Session = Depends(get_db)):
     dataset = db.query(Dataset).filter(Dataset.id == req.dataset_id).first()
-    if not dataset or not os.path.exists(dataset.file_path):
+    dataset_path = resolve_artifact_path(dataset.file_path, UPLOAD_DIR) if dataset else ""
+    if not dataset or not dataset_path or not os.path.exists(dataset_path):
         raise HTTPException(status_code=404, detail="Dataset not found")
 
-    df = pd.read_csv(dataset.file_path)
+    df = pd.read_csv(dataset_path)
     model_id_timestamp = int(time.time())
     file_name = f"model_{req.algorithm}_{model_id_timestamp}.joblib"
     file_path = os.path.join(MODEL_DIR, file_name)
@@ -136,16 +137,24 @@ def train_model(req: TrainModelRequest, db: Session = Depends(get_db)):
 @router.get("")
 def list_models(db: Session = Depends(get_db)):
     models = db.query(TrainedModel).order_by(TrainedModel.created_at.desc()).all()
+    dataset_map = {d.id: d.original_name for d in db.query(Dataset).all()}
     results = []
     for m in models:
+        resolved_path = resolve_artifact_path(m.file_path, MODEL_DIR)
+        if not resolved_path or not os.path.exists(resolved_path):
+            continue
+        if not m.metrics:
+            continue
         results.append({
             "id": m.id,
             "dataset_id": m.dataset_id,
+            "dataset_name": dataset_map.get(m.dataset_id, "Unknown Dataset"),
             "name": m.name,
             "algorithm": m.algorithm,
             "task_type": m.task_type,
             "target_column": m.target_column,
             "feature_columns": m.feature_columns,
+            "hyperparameters": m.hyperparameters,
             "metrics": m.metrics,
             "created_at": m.created_at
         })
@@ -156,9 +165,11 @@ def get_model(model_id: int, db: Session = Depends(get_db)):
     model = db.query(TrainedModel).filter(TrainedModel.id == model_id).first()
     if not model:
         raise HTTPException(status_code=404, detail="Model not found")
+    dataset = db.query(Dataset).filter(Dataset.id == model.dataset_id).first() if model.dataset_id else None
     return {
         "id": model.id,
         "dataset_id": model.dataset_id,
+        "dataset_name": dataset.original_name if dataset else "Unknown Dataset",
         "name": model.name,
         "algorithm": model.algorithm,
         "task_type": model.task_type,

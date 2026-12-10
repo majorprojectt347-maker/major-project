@@ -1,12 +1,12 @@
 import os
-import joblib
+import math
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import Dict, Any
 
 from ..database import get_db
-from ..database.models import TrainedModel, PredictionRecord, SystemSettings
-from ..core.config import DEFAULT_THRESHOLDS
+from ..database.models import TrainedModel, PredictionRecord
+from ..core.config import MODEL_DIR, resolve_artifact_path
 from ..ml.classification.classifier import ConditionClassifier
 from ..schemas import PredictionRequest
 
@@ -39,81 +39,96 @@ def generate_maintenance_recommendation(predicted_condition: str, input_features
 @router.post("")
 def create_prediction(req: PredictionRequest, db: Session = Depends(get_db)):
     model_entry = db.query(TrainedModel).filter(TrainedModel.id == req.model_id).first()
-    if not model_entry or not os.path.exists(model_entry.file_path):
-        raise HTTPException(status_code=404, detail="Trained model not found")
+    resolved_path = resolve_artifact_path(model_entry.file_path, MODEL_DIR) if model_entry else ""
+    if not model_entry or not resolved_path or not os.path.exists(resolved_path):
+        raise HTTPException(status_code=404, detail="Trained model not found or saved artifact is missing")
 
-    if model_entry.algorithm not in ["random_forest", "xgboost"]:
-        raise HTTPException(status_code=400, detail="Online interactive condition prediction is supported for Random Forest & XGBoost classifiers.")
+    if model_entry.task_type != "classification" or model_entry.algorithm not in ["random_forest", "xgboost"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Selected model is not a supported classification model (Random Forest or XGBoost)."
+        )
 
     try:
-        classifier = ConditionClassifier.load(model_entry.file_path)
-        pred_label, probabilities = classifier.predict(req.features)
+        classifier = ConditionClassifier.load(resolved_path)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to load trained model artifact: {str(e)}")
+
+    required_features = classifier.feature_columns or model_entry.feature_columns or []
+    if not required_features:
+        raise HTTPException(status_code=400, detail="Selected model has no defined training features.")
+
+    missing_features = []
+    invalid_features = []
+    validated_features: Dict[str, float] = {}
+    for feat in required_features:
+        raw_val = req.features.get(feat)
+        if raw_val is None or (isinstance(raw_val, str) and raw_val.strip() == ""):
+            missing_features.append(feat)
+            continue
+        try:
+            num_val = float(raw_val)
+            if not math.isfinite(num_val):
+                invalid_features.append(feat)
+            else:
+                validated_features[feat] = num_val
+        except (TypeError, ValueError):
+            invalid_features.append(feat)
+
+    if missing_features:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Missing required telemetry fields: {', '.join(missing_features)}"
+        )
+    if invalid_features:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid non-numeric telemetry values for: {', '.join(invalid_features)}"
+        )
+
+    try:
+        pred_label, probabilities = classifier.predict(validated_features)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Prediction failed: {str(e)}")
 
-    # Fetch active thresholds to evaluate against current system safety boundaries
-    temp_setting = db.query(SystemSettings).filter(SystemSettings.key == "temperature_thresholds").first()
-    temp_thresh = temp_setting.value if temp_setting else DEFAULT_THRESHOLDS["temperature"]
-    norm_max = float(temp_thresh.get("normal_max", 30.0))
-    warn_max = float(temp_thresh.get("warning_max", 40.0))
+    recommendation = generate_maintenance_recommendation(pred_label, validated_features)
 
-    op_setting = db.query(SystemSettings).filter(SystemSettings.key == "operating_hours_thresholds").first()
-    op_thresh = op_setting.value if op_setting else DEFAULT_THRESHOLDS["operating_hours"]
-    cont_warn = float(op_thresh.get("continuous_hours_warning", 12.0))
-    cont_risk = float(op_thresh.get("continuous_hours_high_risk", 20.0))
-
-    temp_val = req.features.get("temperature_c", req.features.get("temperature"))
-    cont_hours = req.features.get("continuous_operating_hours", 0)
-
-    # Reconcile predicted condition with current safety boundaries
-    final_label = pred_label
-    if temp_val is not None:
-        t_f = float(temp_val)
-        if t_f >= warn_max:
-            final_label = "High Risk"
-            probabilities["High Risk"] = max(probabilities.get("High Risk", 0.0), 0.95)
-        elif t_f >= norm_max:
-            final_label = "Warning"
-            probabilities["Warning"] = max(probabilities.get("Warning", 0.0), 0.85)
-        else:
-            final_label = "Normal"
-            probabilities["Normal"] = max(probabilities.get("Normal", 0.0), 0.95)
-
-    if cont_hours:
-        h_f = float(cont_hours)
-        if h_f >= cont_risk:
-            final_label = "High Risk"
-            probabilities["High Risk"] = max(probabilities.get("High Risk", 0.0), 0.95)
-        elif h_f >= cont_warn:
-            if final_label != "High Risk":
-                final_label = "Warning"
-            probabilities["Warning"] = max(probabilities.get("Warning", 0.0), 0.85)
-
-    recommendation = generate_maintenance_recommendation(final_label, req.features)
-
-    # Anomaly indicator check (e.g. if temperature is high or probability for high risk is significant)
-    anomaly_detected = "high" in final_label.lower() or probabilities.get("High Risk", 0.0) > 0.4
+    # Anomaly indicator derived from actual model prediction and class probability
+    high_risk_prob = probabilities.get("High Risk", 0.0)
+    anomaly_detected = "high" in pred_label.lower() or high_risk_prob > 0.4
 
     # Extract top contributing features from model's feature importances
-    contributing_features = []
-    if model_entry.metrics and "feature_importances" in model_entry.metrics:
-        for item in model_entry.metrics["feature_importances"][:3]:
-            feat_name = item["feature"]
-            contributing_features.append({
-                "feature": feat_name,
-                "importance": item["importance"],
-                "value": req.features.get(feat_name, "N/A")
-            })
+    raw_importances = (model_entry.metrics or {}).get("feature_importances") or []
+    if not raw_importances and hasattr(classifier.model, "feature_importances_"):
+        raw_importances = [
+            {"feature": feat, "importance": round(float(imp), 4)}
+            for feat, imp in sorted(
+                zip(required_features, classifier.model.feature_importances_),
+                key=lambda x: x[1],
+                reverse=True
+            )
+        ]
+
+    contributing_features = [
+        {
+            "feature": item["feature"],
+            "importance": item["importance"],
+            "value": validated_features.get(item["feature"], "N/A")
+        }
+        for item in raw_importances[:5]
+    ]
+
+    machine_id = (req.machine_id or "").strip() or str(req.features.get("machine_id", "M001"))
 
     record = PredictionRecord(
         model_id=model_entry.id,
-        dataset_id=req.dataset_id,
-        machine_id=req.machine_id or req.features.get("machine_id", "M001"),
-        input_features=req.features,
-        predicted_condition=final_label,
+        dataset_id=req.dataset_id or model_entry.dataset_id,
+        machine_id=machine_id,
+        input_features=validated_features,
+        predicted_condition=pred_label,
         prediction_probability=probabilities,
         anomaly_detected=anomaly_detected,
-        anomaly_score=probabilities.get("High Risk", 0.0),
+        anomaly_score=high_risk_prob,
         maintenance_recommendation=recommendation
     )
     db.add(record)
@@ -122,6 +137,9 @@ def create_prediction(req: PredictionRequest, db: Session = Depends(get_db)):
 
     return {
         "id": record.id,
+        "model_id": model_entry.id,
+        "model_name": model_entry.name,
+        "algorithm": model_entry.algorithm,
         "machine_id": record.machine_id,
         "predicted_condition": record.predicted_condition,
         "probabilities": record.prediction_probability,
@@ -135,13 +153,19 @@ def create_prediction(req: PredictionRequest, db: Session = Depends(get_db)):
 @router.get("/recent")
 def list_recent_predictions(limit: int = 20, db: Session = Depends(get_db)):
     records = db.query(PredictionRecord).order_by(PredictionRecord.created_at.desc()).limit(limit).all()
+    model_map = {m.id: m for m in db.query(TrainedModel).all()}
     results = []
     for r in records:
+        m = model_map.get(r.model_id)
         results.append({
             "id": r.id,
+            "model_id": r.model_id,
+            "model_name": m.name if m else None,
+            "algorithm": m.algorithm if m else None,
             "machine_id": r.machine_id,
             "predicted_condition": r.predicted_condition,
             "probabilities": r.prediction_probability,
+            "input_features": r.input_features,
             "anomaly_detected": r.anomaly_detected,
             "maintenance_recommendation": r.maintenance_recommendation,
             "created_at": r.created_at
